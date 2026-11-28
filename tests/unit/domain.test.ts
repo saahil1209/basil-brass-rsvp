@@ -49,6 +49,13 @@ describe("applyReply state machine", () => {
     expect(applyReply(g, reply("unclear", null), at(3)).guest.state).toBe("unclear_final");
   });
 
+  it("an unclear reply received before the clarification went out does not make it final", () => {
+    const g = guest({ state: "unclear", clarificationQueuedAt: at(1), clarificationSentAt: at(2) });
+    const result = applyReply(g, reply("unclear", null), at(1.5));
+    expect(result.guest.state).toBe("unclear");
+    expect(result.effect.type).toBe("ignored");
+  });
+
   it("unclear before the clarification is sent stays unclear and does not queue a second one", () => {
     const g = guest({ state: "unclear", clarificationQueuedAt: at(1) });
     const result = applyReply(g, reply("unclear", null), at(1.5));

@@ -42,11 +42,14 @@ export interface TickSummary {
   sent: number;
   failed: number;
   skipped: number;
+  /** True when replies were left for the next tick; closing waits so none are lost. */
+  deferredReplies: boolean;
+  closeDeferred: boolean;
   errors: string[];
 }
 
 export function emptySummary(): TickSummary {
-  return { ran: false, polled: 0, stored: 0, processed: 0, queued: 0, closed: 0, sent: 0, failed: 0, skipped: 0, errors: [] };
+  return { ran: false, polled: 0, stored: 0, processed: 0, queued: 0, closed: 0, sent: 0, failed: 0, skipped: 0, deferredReplies: false, closeDeferred: false, errors: [] };
 }
 
 /** Tracks the wall-clock budget independently of the (possibly fake) business clock. */

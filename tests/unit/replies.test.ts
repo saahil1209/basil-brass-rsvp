@@ -22,6 +22,9 @@ describe("stripQuoted", () => {
     expect(stripQuoted("maybe\n> Will you be attending?\n> yes")).toBe("maybe");
     expect(stripQuoted("Yes +1\n\nSent from my iPhone")).toBe("Yes +1");
   });
+  it("keeps a bottom-posted reply", () => {
+    expect(stripQuoted("On Tue, 1 Dec 2026 at 10:00, Basil & Brass <rsvp@gmail.com> wrote:\n> Will you be attending?\n\nYes, with my wife")).toBe("Yes, with my wife");
+  });
   it("keeps a plain reply untouched", () => {
     expect(stripQuoted("Yes, I'm vegetarian and bringing my wife")).toBe("Yes, I'm vegetarian and bringing my wife");
   });
@@ -43,6 +46,10 @@ describe("keyword fallback parser", () => {
     ["hello?", "unclear", null],
     ["", "unclear", null],
     ["Yes, coming with the kids", "unclear", null],
+    ["No problem, I'll be there", "attending", 0],
+    ["No worries, will be there", "attending", 0],
+    ["No dietary restrictions, yes coming", "attending", 0],
+    ["No, sorry", "declined", 0],
   ])("%s -> %s", (text, intent, plusOnes) => {
     const result = keywordParse(text);
     expect(result.intent).toBe(intent);

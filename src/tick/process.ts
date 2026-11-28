@@ -3,7 +3,10 @@ import type { GuestRow, InboundResult, InboundRow, RunRow } from "../db/types";
 import { errorMessage, logError } from "../lib/log";
 import { eventCodeFromSubject, messageIdsFrom, plusTagFrom } from "../replies/addressing";
 import { stripQuoted } from "../replies/stripQuoted";
-import type { TickDeps, TickSummary } from "./types";
+import type { Budget, TickDeps, TickSummary } from "./types";
+
+/** Stop reading replies when less than this is left, so close and send still run. */
+const PROCESS_RESERVE_MS = 20_000;
 
 interface Match {
   readonly run: RunRow;
@@ -67,9 +70,13 @@ async function handleOne(mail: InboundRow, deps: TickDeps): Promise<InboundResul
 }
 
 /** Step 3: interpret stored replies, oldest first. One bad message never stops the rest. */
-export async function processInbound(deps: TickDeps, summary: TickSummary): Promise<void> {
+export async function processInbound(deps: TickDeps, summary: TickSummary, budget: Budget): Promise<void> {
   const pending = await deps.repo.listUnprocessedInbound(deps.config.inboundBatch);
   for (const mail of pending) {
+    if (budget.remainingMs() < PROCESS_RESERVE_MS) {
+      summary.deferredReplies = true;
+      return;
+    }
     let result: InboundResult;
     try {
       result = await handleOne(mail, deps);

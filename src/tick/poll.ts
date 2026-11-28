@@ -7,6 +7,7 @@ export async function pollInbox(deps: TickDeps, summary: TickSummary): Promise<v
   if (!deps.receiver) return;
   const mails = await deps.receiver.fetchUnseen(deps.config.inboundBatch);
   summary.polled += mails.length;
+  if (mails.length >= deps.config.inboundBatch) summary.deferredReplies = true;
   const handled: number[] = [];
   for (const mail of mails) {
     try {

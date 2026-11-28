@@ -158,6 +158,14 @@ describe("parseRoster: validation (section 7)", () => {
     expect(two.join("\n")).toContain("exactly one data row, found 2");
   });
 
+  it("still exposes the host email when the event sheet has two data rows, so the host can be told", async () => {
+    const result = await parse(standardSheets({ event: [defaultEvent, ["EV-02", "Y", 5, "other@x.com", 2, 10]] }));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.hostEmail).toBe("host@example.com");
+    expect(result.eventCode).toBe("EV-01");
+  });
+
   it("reports missing event ID and missing/invalid host email", async () => {
     const result = await parse(standardSheets({ event: [["", "X", 10, "", 2, 10]] }));
     expect(messages(result)).toEqual(["Event sheet, row 2: event ID is missing", "Event sheet, row 2: host email is missing"]);

@@ -122,13 +122,14 @@ function readHorizontalEvent(sheet: RawSheet): EventValuesParse {
     .filter(({ row, rowNumber }) => rowNumber > header.rowIndex + 1 && !isBlankRow(row));
 
   if (dataRows.length === 0) return { values: null, errors: [err(EVENT_SHEET_LABEL, null, null, "the event sheet has no data row")] };
-  if (dataRows.length > 1) {
-    const rows = dataRows.map((d) => d.rowNumber).join(", ");
-    return { values: null, errors: [err(EVENT_SHEET_LABEL, null, null, `the event sheet must have exactly one data row, found ${dataRows.length} (rows ${rows})`)] };
-  }
   const { row, rowNumber } = dataRows[0]!;
   const values = new Map<EventField, { value: string; rowNumber: number }>();
   for (const [field, column] of header.columns) values.set(field, { value: (row[column] ?? "").trim(), rowNumber });
+  if (dataRows.length > 1) {
+    // Still return the first row so the host can be told what went wrong.
+    const rows = dataRows.map((d) => d.rowNumber).join(", ");
+    return { values, errors: [err(EVENT_SHEET_LABEL, null, null, `the event sheet must have exactly one data row, found ${dataRows.length} (rows ${rows})`)] };
+  }
   return { values, errors: [] };
 }
 
@@ -162,7 +163,7 @@ export function parseEvent(sheet: RawSheet): EventParse {
   const read = readEventValues(sheet);
   if (!read.values) return { event: null, errors: read.errors, eventCode: null, hostEmail: null };
   const values = read.values;
-  const errors: RosterError[] = [];
+  const errors: RosterError[] = [...read.errors];
   const text = (field: EventField): string => values.get(field)?.value.trim() ?? "";
   const rowOf = (field: EventField): number | null => values.get(field)?.rowNumber ?? null;
 

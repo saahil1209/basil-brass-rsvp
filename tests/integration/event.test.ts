@@ -7,7 +7,7 @@ import { FakeClock } from "@/src/lib/clock";
 import { createKeywordReader, type ReplyReader } from "@/src/replies/llmReader";
 import { handleUpload, type UploadAccepted } from "@/src/services/upload";
 import { closeRunNow } from "@/src/tick/queue";
-import { tick } from "@/src/tick/tick";
+import { forceClose, tick } from "@/src/tick/tick";
 import { DEFAULT_TICK_CONFIG, emptySummary, type TickDeps } from "@/src/tick/types";
 import { createTestDb } from "../helpers/pglite";
 import { quoted, rawMail } from "../helpers/mail";
@@ -234,7 +234,51 @@ describe("a whole event through tick()", () => {
   });
 });
 
+describe("closing never loses replies", () => {
+  it("defers close while a reply backlog remains, then counts every reply", async () => {
+    const world = await makeWorld();
+    const small: TickDeps = { ...world.deps, config: { ...world.deps.config, inboundBatch: 2 } };
+    const result = (await upload(world)) as UploadAccepted;
+    await tick(small);
+    const run = await world.repo.getRun(result.runId);
+    const to = `rsvp+${run!.shortId}@gmail.com`;
+    for (const [from, minute] of [["asha@example.com", 9.5], ["bilal@example.com", 9.6], ["chitra@example.com", 9.7]] as const) {
+      world.receiver.deliver(rawMail({ from, to, subject: "Re: [EV-01] RSVP", body: "Yes, count me in" }), at(minute));
+    }
+    world.clock.set(at(10));
+    const first = await tick(small);
+    expect(first.closeDeferred).toBe(true);
+    expect((await world.repo.getRun(result.runId))?.status).toBe("active");
+    world.clock.set(at(10.2));
+    await tick(small);
+    world.clock.set(at(10.4));
+    await tick(small);
+    const final = world.sender.to("host@example.com").find((e) => e.subject === "[EV-01] Final headcount");
+    expect(final?.text.split("\n").slice(0, 3)).toEqual(["G001 | ATTENDING | 1", "G002 | ATTENDING | 1", "G003 | ATTENDING | 1"]);
+  });
+
+  it("force close reads pending replies first", async () => {
+    const world = await makeWorld();
+    const result = (await upload(world)) as UploadAccepted;
+    await tick(world.deps);
+    world.receiver.deliver(rawMail({ from: "asha@example.com", to: ACCOUNT, subject: "Re: [EV-01] RSVP", body: "Yes, count me in" }), at(0.5));
+    world.clock.set(at(1));
+    const summary = await forceClose(world.deps, result.runId);
+    expect(summary.closedRun).toBe(true);
+    const final = world.sender.to("host@example.com").find((e) => e.subject === "[EV-01] Final headcount");
+    expect(final?.text.startsWith("G001 | ATTENDING | 1")).toBe(true);
+  });
+});
+
 describe("upload edge cases", () => {
+  it("still returns the errors and emails the host if recording the rejection fails", async () => {
+    const world = await makeWorld();
+    const repo: Repo = { ...world.repo, recordRejectedUpload: async () => { throw new Error("db down"); } };
+    const outcome = await handleUpload(await buildWorkbook(standardSheets({ event: [["EV-01", "X", 0, HOST, 2, 10]] })), { repo, clock: world.clock, appBaseUrl: "" });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.ok ? null : outcome.hostNotified).toBe(true);
+  });
+
   it("rejects a bad roster, emails the host and sends nothing to guests", async () => {
     const world = await makeWorld();
     const result = await upload(world, standardSheets({ guests: [["G001", "A", "", "yes"], ["G001", "B", "b@x.test", "no"]], event: [["EV-07", "X", 0, HOST, 2, 10]] }));

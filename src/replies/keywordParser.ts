@@ -5,7 +5,8 @@ const OPT_OUT = /\b(stop (emailing|e-mailing|sending|contacting|messaging)|unsub
 const DECLINE = /\b(can'?t|cannot|can not|won'?t|will not|unable to|not able to)\s+(make it|come|attend|join|be there|go)\b|\b(not (coming|attending|joining)|regret(fully)?|decline|have to miss|will miss|sadly no|no,? (thanks|thank you|sorry)|count me out|i'?m out)\b/;
 const UNCLEAR = /\b(maybe|not sure|unsure|might|may be able|let me check|tentative(ly)?|possibly|perhaps|will (confirm|let you know)|get back to you|depends|probably|hopefully|tbc|tbd)\b/;
 const ATTEND = /\b(yes|yeah|yep|yup|sure|count me in|i'?m in|will be there|i'?ll be there|coming|attending|i'?ll come|i will come|see you there|definitely|absolutely|accept|delighted to|happy to (join|come|attend)|looking forward|wouldn'?t miss)\b/;
-const BARE_NO = /^\s*(no|nope|nah)\b/;
+/** "No." / "No, sorry" but not "No problem, I'll be there" or "No dietary restrictions". */
+const BARE_NO = /^\s*(no|nope|nah)\s*([.!,;]|$)/;
 
 const WORD_NUMBERS: Readonly<Record<string, number>> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const COMPANION = /\b(wife|husband|partner|spouse|fianc[eé]e?|girlfriend|boyfriend|colleague|friend|plus[\s-]?one|\+1|mother|father|mom|dad|son|daughter)\b/;
@@ -54,8 +55,8 @@ export function keywordParse(rawText: string): ParsedReply {
   const text = rawText.toLowerCase().replace(/[’`]/g, "'");
   if (text.trim() === "") return result("unclear", null, [], "empty reply");
   if (OPT_OUT.test(text)) return result("opt_out", 0, [], "asked not to be emailed");
-  if (DECLINE.test(text) || BARE_NO.test(text)) return result("declined", 0, [], "decline phrase");
   const attending = ATTEND.test(text);
+  if (DECLINE.test(text) || (BARE_NO.test(text) && !attending)) return result("declined", 0, [], "decline phrase");
   if (UNCLEAR.test(text)) return result("unclear", attending ? null : null, [], "uncertain wording");
   if (!attending) return result("unclear", null, [], "no clear yes or no");
   const plusOnes = guessPlusOnes(text);

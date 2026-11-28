@@ -6,6 +6,7 @@ import { generateShortId } from "../replies/addressing";
 import { describeError, fileError, parseRoster } from "../roster/parseRoster";
 import { readWorkbook } from "../roster/readWorkbook";
 import type { RosterError, RosterResult } from "../roster/types";
+import { logError } from "../lib/log";
 import { inviteDrafts, rejectedDraft } from "./drafts";
 
 export interface UploadDeps {
@@ -39,15 +40,19 @@ export async function validateUpload(bytes: Uint8Array): Promise<RosterResult> {
 
 async function reject(result: Extract<RosterResult, { ok: false }>, deps: UploadDeps): Promise<UploadRejected> {
   const now = deps.clock.now();
-  await deps.repo.recordRejectedUpload(result.eventCode, result.hostEmail, result.errors, now);
+  await deps.repo
+    .recordRejectedUpload(result.eventCode, result.hostEmail, result.errors, now)
+    .catch((error: unknown) => logError("upload.recordRejected", error));
+  let hostNotified = false;
   if (result.hostEmail) {
-    await deps.repo.enqueue([rejectedDraft(randomUUID(), result.eventCode, result.hostEmail, result.errors)], now);
+    try {
+      await deps.repo.enqueue([rejectedDraft(randomUUID(), result.eventCode, result.hostEmail, result.errors)], now);
+      hostNotified = true;
+    } catch (error: unknown) {
+      logError("upload.enqueueRejected", error);
+    }
   }
-  return {
-    ok: false,
-    errors: result.errors.map((e) => ({ ...e, text: describeError(e) })),
-    hostNotified: result.hostEmail !== null,
-  };
+  return { ok: false, errors: result.errors.map((e) => ({ ...e, text: describeError(e) })), hostNotified };
 }
 
 /** Validate a roster and either start a run (queuing invites) or record the rejection and tell the host. */

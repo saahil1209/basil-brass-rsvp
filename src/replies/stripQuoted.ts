@@ -27,6 +27,15 @@ function cutIndex(lines: readonly string[]): number {
   return lines.length;
 }
 
+function unquotedLines(lines: readonly string[]): string {
+  return lines
+    .filter((line) => {
+      const t = line.trim();
+      return !t.startsWith(">") && !ON_WROTE_SINGLE.test(t) && !WROTE_END.test(t) && !ON_WROTE_START.test(t);
+    })
+    .join("\n");
+}
+
 function safeLibraryParse(text: string): string {
   try {
     return new EmailReplyParser().read(text).getVisibleText();
@@ -39,7 +48,9 @@ function safeLibraryParse(text: string): string {
 export function stripQuoted(text: string): string {
   const normalised = text.replace(/\r\n/g, "\n").replace(/ /g, " ");
   const lines = normalised.split("\n");
-  const ownText = lines.slice(0, cutIndex(lines)).join("\n");
+  const topText = lines.slice(0, cutIndex(lines)).join("\n");
+  // Bottom-posted reply: nothing above the quote, so keep the unquoted lines below it.
+  const ownText = topText.trim() !== "" ? topText : unquotedLines(lines);
   const visible = safeLibraryParse(ownText).trim();
   return (visible || ownText).trim().replace(/\n{3,}/g, "\n\n");
 }

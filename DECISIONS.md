@@ -19,9 +19,12 @@ Everything here is either a place where the build departs from `SPEC.md` (with t
 - **A failed send is retried on the next tick**, never twice in the same tick, up to 3 attempts, then `failed` and shown on the status page.
 - **Last-moment guard.** Just before sending an invite, reminder or clarification we re-check the guest: decliners and opt-outs are never emailed, a reminder is skipped if the guest has replied, and nothing guest-facing goes out after close. Skipped rows are marked `skipped` with the reason.
 - **Order at close.** Escalations, then waitlist notices, then the final report; within a group, roster order. The final report waits until every escalation and waitlist row for that run is sent, failed or skipped.
+- **Close waits for unread replies.** If a tick leaves replies unread (more than 50 waiting, or the reply-reading step runs low on time), closing waits for the next tick, so a reply that arrived before `closes_at` is never lost. A reply-reading step stops with 20 s of budget left so close and send still run.
+- **Force-close** reads pending mail first, then closes and sends, all under the tick lock (409 if a tick is running).
 - **Reminders count when queued**, so a reminder that fails permanently still counts toward the limit of 2. Reminder k is due at `invite_sent_at + k × gap` and only if that is before `closes_at`.
 
 **Replies**
+- **Only a reply received after the clarification was sent can make a guest "unclear for good"**; a second vague reply sent before it is ignored.
 - **An unclear reply after a clear one is ignored.** A guest who already said yes or no keeps that answer; the unclear reply does not use up their clarification.
 - **Seat priority** is set when attendance first becomes clear. A later "actually we're 3" keeps the original reply time; declining and then accepting again gets a new reply time.
 - **More than 10 plus-ones** (or a non-whole number) is treated as unclear.
@@ -41,6 +44,8 @@ Everything here is either a place where the build departs from `SPEC.md` (with t
 - **Header rows** may sit below title rows (the first 10 rows are searched).
 - **Error rows** use Excel row numbers, counting the header row.
 - **Duplicates** are reported on the later row, including rows that have other problems.
+- **An event sheet with several data rows** is rejected, but the first row's host email and event ID are still used to send the "Roster rejected" email.
+- **Bare "No"** is a decline only when it stands alone ("No.", "No, sorry"), so "No problem, I'll be there" is not a decline.
 - **The upload response** keeps `errors[]` exactly `{sheet, row, field, message}` as specified, and adds `details[]` (plain-language lines) and `hostNotified`.
 
 **Product**

@@ -34,14 +34,16 @@ function becomeAttending(guest: GuestSnapshot, reply: ParsedReply, now: Date): G
   };
 }
 
-function handleUnclear(guest: GuestSnapshot): ApplyReplyResult {
+function handleUnclear(guest: GuestSnapshot, receivedAt: Date): ApplyReplyResult {
   switch (guest.state) {
     case "pending":
       if (guest.clarificationQueuedAt) return { guest: { ...guest, state: "unclear_final" }, effect: { type: "updated" } };
       return { guest: { ...guest, state: "unclear" }, effect: { type: "queue_clarification" } };
-    case "unclear":
-      if (guest.clarificationSentAt) return { guest: { ...guest, state: "unclear_final" }, effect: { type: "updated" } };
-      return { guest, effect: { type: "ignored", reason: "clarification already queued" } };
+    case "unclear": {
+      const answersClarification = !!guest.clarificationSentAt && receivedAt.getTime() >= guest.clarificationSentAt.getTime();
+      if (answersClarification) return { guest: { ...guest, state: "unclear_final" }, effect: { type: "updated" } };
+      return { guest, effect: { type: "ignored", reason: "sent before the clarification was answered" } };
+    }
     case "unclear_final":
       return { guest, effect: { type: "ignored", reason: "still unclear after clarification" } };
     default:
@@ -64,6 +66,6 @@ export function applyReply(guest: GuestSnapshot, reply: ParsedReply, now: Date):
     case "attending":
       return { guest: becomeAttending(guest, reply, now), effect: { type: "updated" } };
     case "unclear":
-      return handleUnclear(guest);
+      return handleUnclear(guest, now);
   }
 }

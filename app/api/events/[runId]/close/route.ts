@@ -1,7 +1,5 @@
 import { fail, hasSecret, isUuid, json, withRoute } from "@/src/lib/http";
-import { closeRunNow } from "@/src/tick/queue";
-import { tick } from "@/src/tick/tick";
-import { emptySummary } from "@/src/tick/types";
+import { forceClose } from "@/src/tick/tick";
 import { getEnv, getTickDeps, NotConfiguredError } from "@/src/services/runtime";
 
 export const runtime = "nodejs";
@@ -29,8 +27,7 @@ export const POST = withRoute("events.close", async (request: Request, context: 
   if (!run) return fail("Run not found.", 404);
   if (run.status === "closed") return json({ ok: true, alreadyClosed: true, runId });
 
-  const summary = emptySummary();
-  const closed = await closeRunNow(run, deps, summary);
-  const tickSummary = await tick(deps);
-  return json({ ok: true, closed, runId, tick: tickSummary });
+  const summary = await forceClose(deps, runId);
+  if (!summary.ran) return fail("A tick is running right now; try again in a few seconds.", 409);
+  return json({ ok: true, closed: summary.closedRun, runId, tick: summary });
 });
