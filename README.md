@@ -11,8 +11,8 @@ upload (.xlsx) ──► validate ──► run + guests + invite emails queued 
 
 cron-job.org, every minute ──► /api/tick ──► tick()
    1. take the lease lock (skip if another tick holds it)
-   2. poll Gmail over IMAP, store new mail raw, mark it seen
-   3. read each stored reply: strip quotes → Claude (JSON) → keyword fallback → applyReply()
+   2. poll Gmail over IMAP for unread mail to an active run's plus-address or [EVENT-ID] subject; store it raw, mark it seen (other mail is never touched)
+   3. read each stored reply: strip quotes → Gemini (JSON) → keyword fallback → applyReply()
    4. queue due reminders and clarifications
    5. close runs past closes_at: allocate seats, queue escalations → waitlist notices → final report
    6. send outbox rows in order within a ~45 s budget
@@ -71,7 +71,7 @@ Every route returns JSON, including on unexpected errors (`{ ok: false, error }`
 ### 2. Supabase
 1. Create a project.
 2. In the SQL editor, run `supabase/migrations/0001_init.sql`, or run `DATABASE_URL=… npm run db:migrate`.
-3. Project Settings → Database → Connection string → **Transaction pooler** (port 6543). This is `DATABASE_URL`.
+3. **Connect** → **Session pooler** (port 5432), with your password filled in. This is `DATABASE_URL`. Don't use the Transaction pooler (6543): the Postgres client sends overlapping queries down one connection, and that pooler stalls on them. `npm run check:setup` catches this.
 
 ### 3. Vercel
 1. Import the GitHub repo; every push to `main` deploys.
@@ -87,11 +87,11 @@ See `.env.example`.
 
 | Name | |
 |---|---|
-| `DATABASE_URL` | Postgres connection string (Supabase transaction pooler) |
+| `DATABASE_URL` | Postgres connection string (Supabase session pooler, port 5432) |
 | `GMAIL_USER` | The dedicated Gmail address |
 | `GMAIL_APP_PASSWORD` | Its app password |
-| `ANTHROPIC_API_KEY` | For reading replies. Without it, the keyword parser is used. |
-| `ANTHROPIC_MODEL` | Default `claude-haiku-5-5` |
+| `GEMINI_API_KEY` | For reading replies (aistudio.google.com). Without it, the keyword parser is used. |
+| `GEMINI_MODEL` | Default `gemini-3.5-flash-lite` |
 | `TICK_SECRET` | Long random string; protects `/api/tick` and force-close |
 | `APP_BASE_URL` | e.g. `https://basil-brass-rsvp.vercel.app` (used in `statusUrl`) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Not used by the app (it connects with `DATABASE_URL`) |
@@ -115,9 +115,10 @@ Sample rosters: `npx tsx scripts/make-fixtures.ts you@example.com` writes `fixtu
 ## Tests
 
 ```bash
+npm run check:setup  # logs in to Postgres, Gmail SMTP/IMAP and Gemini with .env.local; sends nothing, marks nothing read
 npm test             # unit + integration (no network, no API calls)
 npm run typecheck
-npm run eval:replies # 30 realistic replies through the real LLM; needs ANTHROPIC_API_KEY, costs API calls
+EVAL_DELAY_MS=4500 npm run eval:replies # 30 real replies through Gemini (needs GEMINI_API_KEY); the delay keeps the free tier under 15 requests/min
 ```
 
 - `tests/unit`: roster parsing (workbooks built in the tests with exceljs) and every validation rule; the state machine; allocation (VIP priority, reply order, unsplit parties, skip-and-continue, exactly full, VIPs over capacity); the reminder schedule; `formatFinalReport()` exact strings; every subject line; dietary normalisation; quote stripping; out-of-office/bounce detection; the keyword fallback parser.

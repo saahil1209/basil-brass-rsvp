@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isEmptyFilter, matchesFilter, type MailFilter } from "./mailFilter";
 import type { EmailReceiver, EmailSender, OutgoingEmail, RawIncomingEmail, SendResult } from "./types";
 
 export interface SentEmail extends OutgoingEmail {
@@ -42,11 +43,29 @@ export class FakeEmailReceiver implements EmailReceiver {
     this.nextUid += 1;
   }
 
-  async fetchUnseen(limit: number): Promise<RawIncomingEmail[]> {
-    return this.mails.filter((m) => !m.seen).slice(0, limit).map((m) => m.raw);
+  async fetchUnseen(limit: number, filter: MailFilter): Promise<RawIncomingEmail[]> {
+    if (isEmptyFilter(filter)) return [];
+    return this.mails
+      .filter((m) => !m.seen && matchesFilter(headersOf(m.raw.source), filter))
+      .slice(0, limit)
+      .map((m) => m.raw);
+  }
+
+  unseenCount(): number {
+    return this.mails.filter((m) => !m.seen).length;
   }
 
   async markSeen(uids: readonly number[]): Promise<void> {
     for (const mail of this.mails) if (mail.raw.uid !== null && uids.includes(mail.raw.uid)) mail.seen = true;
   }
+}
+
+/** Rough To/Cc/Subject reader for test mail; real mail uses the IMAP envelope. */
+function headersOf(source: Uint8Array): { addresses: string[]; subject: string } {
+  const text = new TextDecoder().decode(source);
+  const head = text.split(/\r?\n\r?\n/)[0] ?? "";
+  const field = (name: string): string =>
+    head.split(/\r?\n/).filter((l) => l.toLowerCase().startsWith(`${name}:`)).map((l) => l.slice(name.length + 1)).join(" ");
+  const addresses = `${field("to")} ${field("cc")}`.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) ?? [];
+  return { addresses, subject: field("subject").trim() };
 }

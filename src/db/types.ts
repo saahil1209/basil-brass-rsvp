@@ -126,6 +126,8 @@ export interface Repo {
   listGuests(runId: string): Promise<GuestRow[]>;
   getGuest(guestId: string): Promise<GuestRow | null>;
   listActiveRuns(): Promise<RunRow[]>;
+  /** Active runs plus runs closed at or after `closedSince`, whose late replies are still logged. */
+  listRunsReceivingMail(closedSince: Date): Promise<RunRow[]>;
   listOutboxForRun(runId: string): Promise<OutboxRow[]>;
   listInboundForRun(runId: string): Promise<InboundRow[]>;
 

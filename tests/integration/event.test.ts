@@ -334,12 +334,31 @@ describe("upload edge cases", () => {
 
   it("keeps working on the keyword fallback and never crashes on junk mail", async () => {
     const world = await makeWorld();
-    await upload(world);
-    world.receiver.deliver("this is not an email at all \u0000\u0001", at(0.5));
-    world.receiver.deliver(rawMail({ from: "mailer-daemon@googlemail.com", to: ACCOUNT, subject: "Delivery Status Notification (Failure)", body: "bounced" }), at(0.5));
+    const result = await upload(world);
+    const run = await world.repo.getRun((result as UploadAccepted).runId);
+    const replyTo = `rsvp+${run!.shortId}@gmail.com`;
+    world.receiver.deliver(`To: ${replyTo}\r\nSubject: [EV-01]\r\n\r\n\u0000\u0001 not really an email`, at(0.5));
+    world.receiver.deliver(rawMail({ from: "mailer-daemon@googlemail.com", to: replyTo, subject: "Delivery Status Notification (Failure) [EV-01]", body: "bounced" }), at(0.5));
     world.clock.set(at(1));
     const summary = await tick(world.deps);
     expect(summary.ran).toBe(true);
+    expect(summary.polled).toBe(2);
     expect(summary.processed).toBeGreaterThanOrEqual(1);
+  });
+
+  it("never reads or marks read mail that is not for an active run", async () => {
+    const world = await makeWorld();
+    world.receiver.deliver(rawMail({ from: "friend@example.com", to: ACCOUNT, subject: "Lunch?", body: "free tomorrow?" }), at(0));
+    world.clock.set(at(0));
+    expect((await tick(world.deps)).polled).toBe(0);
+
+    await upload(world);
+    world.receiver.deliver(rawMail({ from: "school@example.com", to: ACCOUNT, subject: "Timetable update", body: "room change" }), at(0.5));
+    world.receiver.deliver(rawMail({ from: "x@example.com", to: "rsvp+zzzzzzzz@gmail.com", subject: "Other plus tag", body: "hi" }), at(0.5));
+    world.receiver.deliver(rawMail({ from: "y@example.com", to: ACCOUNT, subject: "About [EV-99] instead", body: "hi" }), at(0.5));
+    world.clock.set(at(1));
+    const summary = await tick(world.deps);
+    expect(summary.polled).toBe(0);
+    expect(world.receiver.unseenCount()).toBe(4);
   });
 });

@@ -105,6 +105,14 @@ export function createRepo(db: SqlExecutor): Repo {
       return rows.map(toRun);
     },
 
+    async listRunsReceivingMail(closedSince: Date) {
+      const rows = await db.query(
+        `select * from runs where status = 'active' or closed_at >= $1 order by closes_at`,
+        [closedSince],
+      );
+      return rows.map(toRun);
+    },
+
     async listOutboxForRun(runId: string) {
       const rows = await db.query(`select * from outbox where run_id = $1 order by created_at, seq, id`, [runId]);
       return rows.map(toOutbox);

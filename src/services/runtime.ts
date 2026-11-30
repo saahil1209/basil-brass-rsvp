@@ -37,8 +37,8 @@ export function getTickDeps(env: AppEnv = getEnv()): TickDeps {
     repo: getRepo(env),
     sender: createSmtpSender({ ...credentials, fromName: "Basil & Brass RSVP" }),
     receiver: createImapReceiver(credentials),
-    reader: env.anthropicApiKey
-      ? createLlmReader({ apiKey: env.anthropicApiKey, model: env.anthropicModel, onError: (e) => logError("reader.llm", e) })
+    reader: env.geminiApiKey
+      ? createLlmReader({ apiKey: env.geminiApiKey, model: env.geminiModel, onError: (e) => logError("reader.llm", e) })
       : createKeywordReader(),
     clock: systemClock,
     config: { ...DEFAULT_TICK_CONFIG, account },

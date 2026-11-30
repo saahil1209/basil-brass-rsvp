@@ -13,6 +13,8 @@ export interface TickConfig {
   readonly inboundBatch: number;
   /** A send claimed longer ago than this is assumed to have died mid-flight. */
   readonly staleSendMinutes: number;
+  /** After close, a run's mail is still read (and logged as ignored) for this long. */
+  readonly lateReplyHours: number;
 }
 
 export const DEFAULT_TICK_CONFIG: Omit<TickConfig, "account"> = {
@@ -21,6 +23,7 @@ export const DEFAULT_TICK_CONFIG: Omit<TickConfig, "account"> = {
   leaseSeconds: 90,
   inboundBatch: 50,
   staleSendMinutes: 2,
+  lateReplyHours: 24,
 };
 
 export interface TickDeps {

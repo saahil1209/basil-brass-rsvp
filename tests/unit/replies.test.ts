@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { buildMailFilter, gmailQuery, isEmptyFilter, matchesFilter } from "@/src/email/mailFilter";
 import { stripQuoted } from "@/src/replies/stripQuoted";
 import { keywordParse, guessPlusOnes } from "@/src/replies/keywordParser";
 import { classifyInbound } from "@/src/replies/classifyInbound";
 import { eventCodeFromSubject, messageIdsFrom, plusTagFrom, replyToAddress, generateShortId } from "@/src/replies/addressing";
 import { parseRawEmail } from "@/src/replies/parseRawEmail";
-import { fromLlm, LlmReplySchema } from "@/src/replies/llmReader";
+import { createReaderFromGenerate, fromLlm, LlmReplySchema, parseReaderOutput, READER_JSON_SCHEMA } from "@/src/replies/llmReader";
 import { rawMail } from "../helpers/mail";
 
 describe("stripQuoted", () => {
@@ -133,5 +134,100 @@ describe("LLM output handling", () => {
   });
   it("drops dietary for decliners", () => {
     expect(fromLlm({ intent: "declined", plus_ones: 2, dietary: [{ label: "Vegan", count: 1 }], reason: "" })).toMatchObject({ plusOnes: 0, dietary: [] });
+  });
+});
+
+describe("Gemini reader retry and fallback", () => {
+  const ok = JSON.stringify({ intent: "attending", plus_ones: 1, dietary: [{ label: "vegetarian", count: 1 }], reason: "coming with wife" });
+  const context = { clarificationAsked: false };
+
+  it("sends a schema with every field required and no $schema key", () => {
+    expect(READER_JSON_SCHEMA).not.toHaveProperty("$schema");
+    expect(READER_JSON_SCHEMA).toMatchObject({ type: "object", required: ["intent", "plus_ones", "dietary", "reason"] });
+  });
+
+  it("returns the model's reading when the JSON is valid", async () => {
+    const reader = createReaderFromGenerate(async () => ok);
+    await expect(reader.read("yes, bringing my wife, she's veg", context)).resolves.toMatchObject({ intent: "attending", plusOnes: 1, source: "llm" });
+  });
+
+  it("retries once after invalid JSON, then uses the second answer", async () => {
+    const answers = ["not json", ok];
+    const errors: unknown[] = [];
+    const reader = createReaderFromGenerate(async () => answers.shift() ?? "", (e) => errors.push(e));
+    await expect(reader.read("yes +1", context)).resolves.toMatchObject({ intent: "attending", source: "llm" });
+    expect(errors).toHaveLength(1);
+  });
+
+  it("falls back to the keyword parser after two failures and never throws", async () => {
+    let calls = 0;
+    const reader = createReaderFromGenerate(async () => {
+      calls += 1;
+      throw new Error("503 from Gemini");
+    });
+    const result = await reader.read("Sorry, can't make it", context);
+    expect(calls).toBe(2);
+    expect(result.source).not.toBe("llm");
+    expect(result.intent).toBe("declined");
+  });
+
+  it("does not call the model for an empty reply", async () => {
+    let calls = 0;
+    const reader = createReaderFromGenerate(async () => {
+      calls += 1;
+      return ok;
+    });
+    await reader.read("   ", context);
+    expect(calls).toBe(0);
+  });
+
+  it("rejects output that breaks the schema", () => {
+    expect(() => parseReaderOutput(JSON.stringify({ intent: "maybe", plus_ones: null, dietary: [], reason: "" }))).toThrow(/invalid reader output/);
+  });
+
+  it("passes the clarification context into the prompt", async () => {
+    const prompts: string[] = [];
+    const reader = createReaderFromGenerate(async (_system, user) => {
+      prompts.push(user);
+      return ok;
+    });
+    await reader.read("yes", { clarificationAsked: false });
+    await reader.read("yes", { clarificationAsked: true });
+    expect(prompts[0]).not.toBe(prompts[1]);
+  });
+});
+
+describe("mail filter", () => {
+  const filter = buildMailFilter("RSVP@gmail.com", [
+    { shortId: "abcd2345", eventCode: "EV-01" },
+    { shortId: "wxyz6789", eventCode: "EV-01" },
+  ]);
+
+  it("covers each active run's plus-address and event tag once", () => {
+    expect(filter).toEqual({ toAddresses: ["rsvp+abcd2345@gmail.com", "rsvp+wxyz6789@gmail.com"], subjectTags: ["[EV-01]"] });
+  });
+
+  it("builds an OR query for Gmail search", () => {
+    expect(gmailQuery(filter)).toBe('{to:rsvp+abcd2345@gmail.com to:rsvp+wxyz6789@gmail.com subject:"[EV-01]"}');
+  });
+
+  it("strips Gmail search syntax out of event codes", () => {
+    expect(gmailQuery({ toAddresses: [], subjectTags: ['[A"}{B]'] })).toBe('{subject:"[A   B]"}');
+  });
+
+  it("matches the exact plus-address in To or Cc, case-insensitively", () => {
+    expect(matchesFilter({ addresses: ["RSVP+ABCD2345@gmail.com"], subject: "hi" }, filter)).toBe(true);
+    expect(matchesFilter({ addresses: ["rsvp@gmail.com"], subject: "hi" }, filter)).toBe(false);
+    expect(matchesFilter({ addresses: ["rsvp+other@gmail.com"], subject: "hi" }, filter)).toBe(false);
+  });
+
+  it("matches the exact event tag in the subject, not a look-alike", () => {
+    expect(matchesFilter({ addresses: [], subject: "Re: [ev-01] RSVP" }, filter)).toBe(true);
+    expect(matchesFilter({ addresses: [], subject: "EV-01 without brackets" }, filter)).toBe(false);
+    expect(matchesFilter({ addresses: [], subject: "[EV-011] different event" }, filter)).toBe(false);
+  });
+
+  it("is empty when no runs are active", () => {
+    expect(isEmptyFilter(buildMailFilter("rsvp@gmail.com", []))).toBe(true);
   });
 });

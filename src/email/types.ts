@@ -1,3 +1,5 @@
+import type { MailFilter } from "./mailFilter";
+
 export interface OutgoingEmail {
   readonly to: string;
   readonly subject: string;
@@ -24,8 +26,8 @@ export interface RawIncomingEmail {
 }
 
 export interface EmailReceiver {
-  /** Unseen messages, oldest first. Must not mark them seen. */
-  fetchUnseen(limit: number): Promise<RawIncomingEmail[]>;
+  /** Unseen messages that match the filter, oldest first. Must not mark them seen or touch any other mail. */
+  fetchUnseen(limit: number, filter: MailFilter): Promise<RawIncomingEmail[]>;
   /** Mark messages seen once they are safely stored. */
   markSeen(uids: readonly number[]): Promise<void>;
 }

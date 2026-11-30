@@ -1,6 +1,6 @@
 /**
  * Runs the reply eval set through the real LLM reader and reports every mismatch.
- * Costs API calls; not part of `npm test`. Usage: ANTHROPIC_API_KEY=... npm run eval:replies
+ * Costs API calls; not part of `npm test`. Usage: GEMINI_API_KEY=... npm run eval:replies
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -20,18 +20,21 @@ function dietaryKey(items: readonly DietaryCount[]): string {
 }
 
 async function main(): Promise<void> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    console.error("Set ANTHROPIC_API_KEY to run the eval.");
+    console.error("Set GEMINI_API_KEY to run the eval.");
     process.exit(1);
   }
-  const model = process.env.ANTHROPIC_MODEL || DEFAULT_MODEL;
+  const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
   let fallbacks = 0;
   const reader = createLlmReader({ apiKey, model, onError: (e) => { fallbacks += 1; console.error("  LLM error:", e instanceof Error ? e.message : e); } });
   const cases = JSON.parse(readFileSync(path.join(import.meta.dirname, "../evals/replies.json"), "utf8")) as Case[];
 
   let passed = 0;
+  // Free-tier Gemini allows 15 requests a minute: EVAL_DELAY_MS=4500 keeps the eval under it.
+  const delayMs = Number(process.env.EVAL_DELAY_MS ?? 0);
   for (const c of cases) {
+    if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
     const got = await reader.read(c.text, { clarificationAsked: false });
     const problems: string[] = [];
     if (got.intent !== c.intent) problems.push(`intent ${got.intent} (expected ${c.intent})`);

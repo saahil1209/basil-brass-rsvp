@@ -11,10 +11,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval:replies": "tsx scripts/eval-replies.ts",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "check:setup": "tsx --env-file=.env.local scripts/check-setup.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
+    "@google/genai": "^3.6.1",
     "@vercel/functions": "^3.12.0",
     "email-reply-parser": "^3.0.0",
     "exceljs": "^4.4.0",
