@@ -72,6 +72,9 @@ export function StatusView({ runId }: { runId: string }) {
   const attending = data.guests.filter((g) => g.state === "attending");
   const seatsWanted = attending.reduce((sum, g) => sum + 1 + g.plusOnes, 0);
   const replied = data.guests.filter((g) => g.state !== "pending").length;
+  const isClosed = run.status === "closed";
+  const totalHeadcount = data.guests.reduce((sum, g) => sum + (g.finalStatus === "ATTENDING" ? g.finalCount ?? 0 : 0), 0);
+  const finalReport = data.emails.find((e) => e.kind === "final");
 
   return (
     <main className="shell stack">
@@ -90,9 +93,26 @@ export function StatusView({ runId }: { runId: string }) {
       <div className="stats">
         <div className="stat"><div className="label">{run.status === "closed" ? "Closed at" : "Closes in"}</div><div className="value">{run.status === "closed" ? time(run.closedAt) : countdown(remaining)}</div></div>
         <div className="stat"><div className="label">Replied</div><div className="value">{replied}/{data.guests.length}</div></div>
-        <div className="stat"><div className="label">Seats wanted</div><div className="value">{seatsWanted}</div></div>
+        {isClosed
+          ? <div className="stat"><div className="label">Final headcount</div><div className="value">{totalHeadcount}</div></div>
+          : <div className="stat"><div className="label">Seats wanted</div><div className="value">{seatsWanted}</div></div>}
         <div className="stat"><div className="label">Capacity</div><div className="value">{run.capacity}</div></div>
       </div>
+
+      {isClosed && (
+        <section>
+          <h2>Final result</h2>
+          {finalReport ? (
+            <>
+              <p className="muted small" style={{ margin: 0 }}>
+                The report emailed to {finalReport.to} · <Pill value={finalReport.status === "pending" ? "pending_" : finalReport.status} />
+                {finalReport.sentAt ? ` at ${time(finalReport.sentAt)}` : ""}
+              </p>
+              <pre>{finalReport.body}</pre>
+            </>
+          ) : <p className="muted">Preparing the final report…</p>}
+        </section>
+      )}
 
       <section>
         <h2>Guests</h2>

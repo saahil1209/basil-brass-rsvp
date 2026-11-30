@@ -126,4 +126,4 @@ EVAL_DELAY_MS=4500 npm run eval:replies # 30 real replies through Gemini (needs 
 
 ## Official template / example
 
-When the official template arrives, put it at `fixtures/template.xlsx` and update `src/roster/columns.ts` (sheet and header aliases live only there). The final report's line formats are the `REPORT_FORMAT` constants in `src/messages/finalReport.ts`.
+The owner's official template (`BasilBrass_Input_Template.xlsx`) is at `fixtures/template.xlsx`, and a test checks it parses unchanged. Sheet and header aliases live only in `src/roster/columns.ts`. The final report's line formats are the `REPORT_FORMAT` constants in `src/messages/finalReport.ts`.
