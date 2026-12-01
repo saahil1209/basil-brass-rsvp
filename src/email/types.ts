@@ -3,8 +3,10 @@ import type { MailFilter } from "./mailFilter";
 export interface OutgoingEmail {
   readonly to: string;
   readonly subject: string;
-  /** Plain text only; no HTML part is ever sent. */
+  /** The plain-text body: always sent, and the source of truth. */
   readonly text: string;
+  /** Optional branded HTML alternative built from `text` (never for the final report). */
+  readonly html?: string;
   readonly replyTo?: string;
 }
 

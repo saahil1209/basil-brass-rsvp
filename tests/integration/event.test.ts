@@ -173,6 +173,10 @@ describe("a whole event through tick()", () => {
     ]);
     // Every email carries the event tag.
     expect(world.sender.sent.every((e) => e.subject.startsWith("[EV-01] "))).toBe(true);
+    // Every email has a branded HTML alternative except the final report, which stays plain text.
+    const finalEmail = world.sender.sent.find((e) => e.subject === "[EV-01] Final headcount");
+    expect(finalEmail?.html).toBeUndefined();
+    expect(world.sender.sent.filter((e) => e !== finalEmail).every((e) => e.html?.includes("Founders Dinner"))).toBe(true);
 
     const inbound = await world.repo.listInboundForRun(runId);
     expect(inbound.find((m) => m.fromEmail === "bilal@x.test" && m.outcome === "ignored:after_close")).toBeDefined();

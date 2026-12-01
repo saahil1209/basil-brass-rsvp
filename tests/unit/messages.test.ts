@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatFinalReport } from "@/src/messages/finalReport";
 import { subjects } from "@/src/messages/subjects";
 import { normaliseDietaryLabel, normaliseDietary, sumDietary } from "@/src/messages/dietary";
-import { waitlistBody, rosterRejectedBody, inviteBody } from "@/src/messages/templates";
+import { waitlistBody, rosterRejectedBody, inviteBody, escalationBody } from "@/src/messages/templates";
 
 describe("formatFinalReport", () => {
   it("matches the spec example exactly", () => {
@@ -67,6 +67,12 @@ describe("dietary normalisation", () => {
 });
 
 describe("templates", () => {
+  it("asks the host to contact an unreplied VIP directly", () => {
+    const body = escalationBody({ guestCode: "G004", name: "Dev Mehta", email: "dev@example.com" }, "EV-01", "Founders Dinner");
+    expect(body).toContain("VIP guest G004 has not replied");
+    expect(body.endsWith("Please contact them directly to confirm whether they're coming.")).toBe(true);
+  });
+
   it("waitlist email says plainly the guest is on the waitlist without a seat", () => {
     expect(waitlistBody("Asha Rao", "Dinner")).toContain("You are on the waitlist and do not currently have a seat.");
   });

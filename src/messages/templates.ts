@@ -62,6 +62,7 @@ export function escalationBody(guest: EscalationGuest, eventCode: string, eventN
     `VIP guest ${guest.guestCode} has not replied and the RSVP window for ${eventCode} (${eventName}) has closed.`,
     `Guest ID: ${guest.guestCode}\nName: ${guest.name || "(no name given)"}\nEmail: ${guest.email}\nVIP: yes`,
     "They have not been counted in the final headcount (status NO_REPLY).",
+    "Please contact them directly to confirm whether they're coming.",
   ].join("\n\n");
 }
 

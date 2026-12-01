@@ -33,6 +33,7 @@ export function createSmtpSender(config: SmtpConfig): EmailSender {
         to: email.to,
         subject: email.subject,
         text: email.text,
+        ...(email.html ? { html: email.html } : {}),
         replyTo: email.replyTo,
         messageId,
       });

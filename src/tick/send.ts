@@ -1,4 +1,5 @@
 import type { GuestRow, OutboxRow, RunRow } from "../db/types";
+import { renderEmailHtml } from "../email/htmlEmail";
 import { errorMessage, logError } from "../lib/log";
 import { replyToAddress } from "../replies/addressing";
 import type { Budget, TickDeps, TickSummary } from "./types";
@@ -33,7 +34,14 @@ async function sendOne(row: OutboxRow, deps: TickDeps, runs: Map<string, RunRow 
   }
   try {
     const replyTo = run ? replyToAddress(deps.config.account, run.shortId) : undefined;
-    const result = await deps.sender.send({ to: row.toEmail, subject: row.subject, text: row.body, ...(replyTo ? { replyTo } : {}) });
+    const html = renderEmailHtml({ kind: row.kind, eventCode: run?.eventCode ?? "", eventName: run?.eventName ?? "", text: row.body });
+    const result = await deps.sender.send({
+      to: row.toEmail,
+      subject: row.subject,
+      text: row.body,
+      ...(html ? { html } : {}),
+      ...(replyTo ? { replyTo } : {}),
+    });
     await deps.repo.markSent(row, result.messageId, deps.clock.now());
     summary.sent += 1;
   } catch (error: unknown) {
