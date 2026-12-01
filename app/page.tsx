@@ -1,10 +1,14 @@
+import { ThemeSwitch } from "./ThemeSwitch";
 import { UploadForm } from "./UploadForm";
 
 export default function HomePage() {
   return (
     <main className="shell narrow">
-      <div className="brand">
-        <strong>Basil &amp; Brass</strong> RSVP desk
+      <div className="topbar">
+        <div className="brand">
+          <strong>Basil &amp; Brass</strong> RSVP desk
+        </div>
+        <ThemeSwitch />
       </div>
       <h1>Upload a guest roster</h1>
       <p className="lede">

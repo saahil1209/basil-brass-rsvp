@@ -1,35 +1,21 @@
 import type { OutboxKind } from "../db/types";
+import { COLOR, MONO, SANS, SERIF, escapeHtml } from "./emailStyle";
+import { finalReportBodyHtml, type FinalReportExtras } from "./finalReportHtml";
 
 /**
  * Branded HTML version of an email, built from its plain-text body at send time.
  * The text body stays the source of truth (it is what's stored, graded and quoted back);
  * this only dresses it up. Email-client safe: tables, inline styles, no external assets.
  */
-export interface HtmlEmailInput {
+export interface HtmlEmailInput extends FinalReportExtras {
   readonly kind: OutboxKind;
   readonly eventCode: string;
   readonly eventName: string;
   readonly text: string;
 }
 
-/** Kinds that stay plain text: the final report's exact format is the contract. */
-const TEXT_ONLY: ReadonlySet<OutboxKind> = new Set(["final"]);
 const GUEST_REPLY_KINDS: ReadonlySet<OutboxKind> = new Set(["invite", "reminder", "clarification"]);
-
-const COLOR = {
-  page: "#f4efe6",
-  card: "#fffdf9",
-  line: "#e8dfcf",
-  ink: "#2a251e",
-  muted: "#7a7064",
-  brass: "#9a7328",
-  brassSoft: "#f5ecd9",
-  alert: "#a3322b",
-} as const;
-
-const SERIF = "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif";
-const SANS = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const MONO = "ui-monospace,'SF Mono',Menlo,Consolas,monospace";
+const HOST_ALERT_KINDS: ReadonlySet<OutboxKind> = new Set(["escalation", "rejected"]);
 
 const NUMBERED = /^\d+\.\s+/;
 const BULLET = /^-\s+/;
@@ -37,14 +23,7 @@ const FIELD = /^([A-Z][A-Za-z ]{1,20}):\s(.+)$/;
 const SIGN_OFF = /^(Warm regards|Kind regards|Best),?$/i;
 const PREHEADER_MAX = 140;
 
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { escapeHtml };
 
 function heading(kind: OutboxKind, text: string): string {
   switch (kind) {
@@ -54,6 +33,7 @@ function heading(kind: OutboxKind, text: string): string {
     case "waitlist": return "You're on the waitlist";
     case "escalation": return "A VIP hasn't replied";
     case "rejected": return "Roster not accepted";
+    case "final": return "Final headcount";
     default: return "Basil & Brass";
   }
 }
@@ -112,20 +92,25 @@ function replyHint(): string {
     + `<strong style="color:${COLOR.ink};">Just hit Reply.</strong> Answer in your own words; there's no form or link to click.</td></tr></table>`;
 }
 
-/** Hidden inbox-preview line: the first sentence after the greeting. */
-function preheader(text: string): string {
+/** Hidden inbox-preview line: the headcount for the final report, else the first sentence after the greeting. */
+function preheader(kind: OutboxKind, text: string): string {
+  const total = kind === "final" ? text.split("\n").find((l) => l.startsWith("Total headcount:")) : undefined;
+  if (total) return `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(total)}</div>`;
   const firstBlock = text.split(/\n{2,}/).find((b) => !/^Hi\b/.test(b.trim())) ?? "";
   const firstSentence = firstBlock.split(/(?<=[.!?])\s/)[0] ?? "";
   return `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(firstSentence.slice(0, PREHEADER_MAX))}</div>`;
 }
 
-/** The HTML alternative for an email, or null when the kind must stay plain text. */
-export function renderEmailHtml(input: HtmlEmailInput): string | null {
-  if (TEXT_ONLY.has(input.kind)) return null;
-  const isAlert = input.kind === "escalation" || input.kind === "rejected";
-  const accent = isAlert ? COLOR.alert : COLOR.brass;
+function bodyHtml(input: HtmlEmailInput): string {
+  if (input.kind === "final") return finalReportBodyHtml(input.text, input);
+  return input.text.split(/\n{2,}/).map(renderBlock).join("");
+}
+
+/** The branded HTML alternative for an email. The plain-text body is always sent alongside it, unchanged. */
+export function renderEmailHtml(input: HtmlEmailInput): string {
+  const accent = HOST_ALERT_KINDS.has(input.kind) ? COLOR.alert : COLOR.brass;
   const title = escapeHtml(heading(input.kind, input.text));
-  const body = input.text.split(/\n{2,}/).map(renderBlock).join("");
+  const body = bodyHtml(input);
   const eventParts = [input.eventCode, input.eventName].filter((p) => p.trim().length > 0).map(escapeHtml);
   const eyebrow = eventParts.length > 0 ? eventParts.join(" &middot; ") : "RSVP desk";
 
@@ -133,7 +118,7 @@ export function renderEmailHtml(input: HtmlEmailInput): string | null {
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`,
     `<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${title}</title></head>`,
     `<body style="margin:0;padding:0;background:${COLOR.page};">`,
-    preheader(input.text),
+    preheader(input.kind, input.text),
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLOR.page};"><tr><td align="center" style="padding:32px 12px;">`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">`,
     `<tr><td style="padding:0 4px 14px;font-family:${SERIF};font-size:18px;font-weight:600;color:${COLOR.ink};">Basil <span style="color:${COLOR.brass};">&amp;</span> Brass</td></tr>`,

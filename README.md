@@ -33,7 +33,7 @@ cron-job.org, every minute ──► /api/tick ──► tick()
 - **Seat allocation** happens once, at close: VIPs by reply time, then everyone else by reply time. Parties are never split; a party that doesn't fit is waitlisted and allocation continues down the list.
 - **The latest reply before close wins**, except that an opt-out is final. "Unclear" (attendance or party size unknown) gets exactly one clarifying email.
 - **Guests get only:** invite, up to 2 reminders, at most 1 clarification, and a waitlist notice if they don't fit. No acknowledgements. Decliners and opt-outs are never emailed again.
-- **Every subject** starts with `[EVENT-ID]`. The final email is plain text and starts directly with the guest lines:
+- **Every subject** starts with `[EVENT-ID]`. The final email's plain text starts directly with the guest lines (a designed HTML version rides alongside it; see DECISIONS.md):
 
 ```
 G001 | ATTENDING | 2

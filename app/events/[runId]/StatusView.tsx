@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { RunStatus } from "@/src/services/status";
+import { ThemeSwitch } from "../../ThemeSwitch";
 import { Breakdown, Clock, Stat, ago } from "./parts";
 import { EmailLog, FinalResult, GuestTable, ReplyList } from "./sections";
 
@@ -48,7 +49,10 @@ function TopBar() {
   return (
     <div className="topbar">
       <div className="brand"><a href="/"><strong>Basil &amp; Brass</strong></a> RSVP desk</div>
-      <a className="muted-link" href="/">New event</a>
+      <div className="topbar-actions">
+        <ThemeSwitch />
+        <a className="muted-link" href="/">New event</a>
+      </div>
     </div>
   );
 }

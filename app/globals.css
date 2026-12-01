@@ -18,10 +18,12 @@
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
 }
 
+/* Dark: follows the system unless the switch picked a theme (data-theme on <html>). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #15130f;
     --surface: #1d1a15;
     --ink: #eee8dc;
@@ -35,7 +37,24 @@
     --warn-soft: #2f2615;
     --bad: #ec8c84;
     --bad-soft: #351c1a;
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #15130f;
+  --surface: #1d1a15;
+  --ink: #eee8dc;
+  --muted: #a39a8b;
+  --line: #36302a;
+  --brass: #d4ab5c;
+  --brass-soft: #2e2617;
+  --ok: #8bc79a;
+  --ok-soft: #1c2b20;
+  --warn: #e6b45c;
+  --warn-soft: #2f2615;
+  --bad: #ec8c84;
+  --bad-soft: #351c1a;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -217,3 +236,17 @@ pre { white-space: pre-wrap; word-break: break-word; font-family: var(--mono); f
   .shell { padding: 24px 16px 60px; }
   h1 { font-size: 27px; }
 }
+
+/* ---------- Theme switch ---------- */
+.theme-switch {
+  appearance: none; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) { .theme-switch:hover { color: var(--ink); border-color: var(--muted); } }
+.theme-switch:active { transform: scale(0.94); }
+.theme-switch:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.theme-switch svg { grid-area: 1 / 1; transition: transform 220ms var(--ease-out), opacity 160ms ease; }
+.theme-switch .icon-off { opacity: 0; transform: rotate(-45deg) scale(0.8); }
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .theme-switch svg { transition: opacity 160ms ease; transform: none !important; } }

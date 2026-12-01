@@ -1,8 +1,15 @@
 import type { GuestRow, OutboxRow, RunRow } from "../db/types";
+import type { FinalReportExtras } from "../email/finalReportHtml";
 import { renderEmailHtml } from "../email/htmlEmail";
 import { errorMessage, logError } from "../lib/log";
 import { replyToAddress } from "../replies/addressing";
 import type { Budget, TickDeps, TickSummary } from "./types";
+
+/** Guest names and capacity for the host's final report layout (the text report has only guest IDs). */
+async function finalReportExtras(deps: TickDeps, run: RunRow): Promise<FinalReportExtras> {
+  const guests = await deps.repo.listGuests(run.id);
+  return { capacity: run.capacity, guestNames: Object.fromEntries(guests.map((g) => [g.guestCode, g.name])) };
+}
 
 /** Time reserved at the end of the budget so a send in progress can finish. */
 const SEND_RESERVE_MS = 5_000;
@@ -34,12 +41,18 @@ async function sendOne(row: OutboxRow, deps: TickDeps, runs: Map<string, RunRow 
   }
   try {
     const replyTo = run ? replyToAddress(deps.config.account, run.shortId) : undefined;
-    const html = renderEmailHtml({ kind: row.kind, eventCode: run?.eventCode ?? "", eventName: run?.eventName ?? "", text: row.body });
+    const html = renderEmailHtml({
+      kind: row.kind,
+      eventCode: run?.eventCode ?? "",
+      eventName: run?.eventName ?? "",
+      text: row.body,
+      ...(row.kind === "final" && run ? await finalReportExtras(deps, run) : {}),
+    });
     const result = await deps.sender.send({
       to: row.toEmail,
       subject: row.subject,
       text: row.body,
-      ...(html ? { html } : {}),
+      html,
       ...(replyTo ? { replyTo } : {}),
     });
     await deps.repo.markSent(row, result.messageId, deps.clock.now());
