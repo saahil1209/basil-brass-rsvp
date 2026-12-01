@@ -4,8 +4,9 @@ export const COLOR = {
   card: "#fffdf9",
   line: "#e8dfcf",
   ink: "#2a251e",
-  muted: "#7a7064",
-  brass: "#9a7328",
+  // Both pass WCAG AA (>= 5:1) for small text on the page, card and brass-soft backgrounds.
+  muted: "#6b6257",
+  brass: "#7f5e1f",
   brassSoft: "#f5ecd9",
   alert: "#a3322b",
   alertSoft: "#f8e6e3",
